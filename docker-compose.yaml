@@ -22,8 +22,12 @@ services:
       # Optional: drop a cookies.txt here if YouTube starts demanding one.
       - ./config:/app/config
     tmpfs:
-      # Job scratch lives in RAM-backed storage and is never on the host disk.
-      - /tmp/vybe:size=2g
+      # Scratch lives in RAM-backed storage and is never on the host disk.
+      # Mount /tmp itself: python's gettempdir() and gunicorn's worker tmp file
+      # both need a writable /tmp under read_only:true. mode=1777 matches a real
+      # /tmp, otherwise the tmpfs is created root-owned and the app user cannot
+      # write to it.
+      - /tmp:size=2g,mode=1777
     read_only: true
     security_opt:
       - no-new-privileges:true

@@ -561,7 +561,7 @@ class Vybe:
         try:
             job.mark(index, Status="Downloading", Progress=0)
             path = self.fetch_track(
-                track, tmp_dir, f"{index}",
+                track, tmp_dir,
                 on_progress=lambda p: job.mark(index, Progress=p, Status=f"{p:g}% Downloaded"),
             )
             size = os.path.getsize(path)
@@ -616,7 +616,7 @@ class Vybe:
                     try:
                         job.mark(i, Status="Downloading", Progress=0)
                         path = self.fetch_track(
-                            track, tmp_dir, str(i),
+                            track, tmp_dir,
                             on_progress=lambda p, _i=i: job.mark(
                                 _i, Progress=p, Status=f"{p:g}% Downloaded"),
                         )

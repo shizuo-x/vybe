@@ -91,6 +91,10 @@ vybe.example.com {
 The app also sets `X-Accel-Buffering: no` and `Cache-Control: no-store` on
 download responses.
 
+The compose file runs the container with `read_only: true` and `/tmp` on a
+2 GB tmpfs, so downloaded audio never touches the host disk — it lives in RAM and
+is deleted as it streams out.
+
 ### Bare metal (no Docker)
 
 ```bash
@@ -116,6 +120,7 @@ All optional — the defaults are sensible.
 | `MAX_JOBS` | `25` | Global concurrent job ceiling. |
 | `MAX_CANDIDATES` | `5` | YouTube results tried per track. |
 | `THREAD_LIMIT` | `2` | Parallel metadata fetches. |
+| `DONATE_URL` | *(empty)* | Payment link for the footer donate button. Hidden when unset. |
 
 ---
 

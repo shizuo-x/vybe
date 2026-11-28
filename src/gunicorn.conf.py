@@ -14,3 +14,6 @@ keepalive = 5
 accesslog = "-"
 errorlog = "-"
 loglevel = "warning"
+# The control socket and worker temp files need a writable dir; with a read-only
+# root filesystem the default (next to the app) is not writable.
+worker_tmp_dir = "/tmp"
