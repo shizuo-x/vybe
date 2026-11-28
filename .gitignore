@@ -10,3 +10,6 @@ config/
 .DS_Store
 .idea/
 .vscode/
+tools/board.html
+tools/board.css
+tools/out/
