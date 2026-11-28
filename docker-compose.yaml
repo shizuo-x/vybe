@@ -1,0 +1,30 @@
+services:
+  vybe:
+    build: .
+    image: vybe:latest
+    container_name: vybe
+    restart: unless-stopped
+    ports:
+      - "8099:5000"
+    environment:
+      # No Spotify credentials here on purpose. Visitors supply their own in the
+      # browser; the server only uses them to make that visitor's own request.
+      - WORK_DIR=/tmp/vybe
+      - CONFIG_DIR=/app/config
+      - JOB_TTL=1800
+      - MAX_JOBS=25
+      - PER_IP_JOBS=2
+      - MAX_CANDIDATES=5
+      - THREAD_LIMIT=2
+      # Public payment link for the donate button. Leave empty to hide it.
+      - DONATE_URL=${DONATE_URL:-}
+    volumes:
+      # Optional: drop a cookies.txt here if YouTube starts demanding one.
+      - ./config:/app/config
+    tmpfs:
+      # Job scratch lives in RAM-backed storage and is never on the host disk.
+      - /tmp/vybe:size=2g
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g

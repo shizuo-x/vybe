@@ -1,0 +1,623 @@
+/* ==========================================================================
+   VYBE — minimal monospace ledger
+   Five pastel themes, all pairs contrast-checked by tests/test_contrast.py.
+   Tokens: --paper (page), --accent (progress fill), --ink, --ink-quiet, --line
+   ========================================================================== */
+
+:root,
+[data-theme="sage"] {
+  --paper: #EDF3EF;
+  --accent: #B6D6BF;
+  --ink: #0B0F0C;
+  --ink-quiet: #455149;
+  --line: rgba(0, 0, 0, 0.14);
+}
+
+[data-theme="lilac"] {
+  --paper: #F2EFF8;
+  --accent: #CFC2E8;
+  --ink: #100D16;
+  --ink-quiet: #4E4760;
+  --line: rgba(20, 0, 40, 0.14);
+}
+
+[data-theme="butter"] {
+  --paper: #FBF7EA;
+  --accent: #EDE6C4;
+  --ink: #14120A;
+  --ink-quiet: #585034;
+  --line: rgba(40, 30, 0, 0.14);
+}
+
+[data-theme="blush"] {
+  --paper: #FBF0F1;
+  --accent: #F0D2D6;
+  --ink: #170E0F;
+  --ink-quiet: #5C4649;
+  --line: rgba(50, 0, 0, 0.13);
+}
+
+[data-theme="slate"] {
+  --paper: #EDF1F5;
+  --accent: #C2CEDA;
+  --ink: #0C1014;
+  --ink-quiet: #46525E;
+  --line: rgba(0, 10, 30, 0.14);
+}
+
+:root {
+  --mono: "SFMono-Regular", "SF Mono", "iA Writer Mono", "IBM Plex Mono",
+    "JetBrains Mono", "Space Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --side: 3.2rem;
+  --gutter: 2.6ch;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-weight: 400;
+  font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  justify-content: center;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.shell {
+  width: 100%;
+  max-width: 1120px;
+  height: 100dvh;
+  padding: clamp(1.6rem, 4.5vh, 3.2rem) var(--side) 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------------- masthead */
+
+.masthead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2ch;
+}
+
+.wordmark {
+  font-size: clamp(1.5rem, 2.1vw, 2rem);
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.42em;
+}
+
+.gear {
+  flex: 0 0 auto;
+  width: 1.55rem;
+  height: 1.55rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink-quiet);
+  cursor: pointer;
+  padding: 0;
+  transition: color 140ms ease, transform 200ms ease;
+}
+
+.gear svg {
+  width: 100%;
+  height: 100%;
+}
+
+.gear:hover {
+  color: var(--ink);
+  transform: rotate(35deg);
+}
+
+.gear:focus-visible,
+.go:focus-visible,
+.act:focus-visible,
+.entry:focus-visible {
+  outline: 1px dashed var(--ink-quiet);
+  outline-offset: 3px;
+}
+
+.standfirst {
+  margin-top: 1.1rem;
+  font-size: 0.8rem;
+  color: var(--ink-quiet);
+}
+
+/* ------------------------------------------------------------------ intake */
+
+.intake {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 1.3rem 0 clamp(1.4rem, 3.5vh, 2.4rem);
+  border-bottom: 1px solid var(--ink);
+  padding-bottom: 0.7rem;
+}
+
+.field {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  min-width: 0;
+}
+
+.caret {
+  color: var(--ink-quiet);
+  font-size: 0.95rem;
+  user-select: none;
+}
+
+#link {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--ink);
+  padding: 0.35rem 0;
+}
+
+#link::placeholder {
+  color: var(--ink-quiet);
+  opacity: 1;
+}
+
+/* The only action: an arrow. */
+.go {
+  flex: 0 0 auto;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+
+.go svg {
+  width: 100%;
+  height: 100%;
+}
+
+.go:hover {
+  transform: translateX(4px);
+}
+
+.go[disabled] {
+  opacity: 0.3;
+  cursor: default;
+  transform: none;
+}
+
+/* ------------------------------------------------------------------ ledger */
+
+.ledger {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 3.4rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent 100%);
+}
+
+.ledger__head,
+.row {
+  display: grid;
+  grid-template-columns: 3.2ch 6.4ch minmax(0, 1.4fr) minmax(0, 1fr) 3.4ch;
+  column-gap: var(--gutter);
+  align-items: baseline;
+}
+
+.ledger__head {
+  font-size: 0.66rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-quiet);
+  padding: 0 0.7ch 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 3;
+}
+
+.ledger__rows {
+  list-style: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1 1 auto;
+  margin-right: -0.9rem;
+  padding-right: 0.9rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-quiet) transparent;
+}
+
+.ledger__rows::-webkit-scrollbar {
+  width: 6px;
+}
+
+.ledger__rows::-webkit-scrollbar-thumb {
+  background: var(--ink-quiet);
+}
+
+/* One row = one track. The fill grows to the exact percentage. */
+.row {
+  position: relative;
+  padding: 0.62rem 0;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  isolation: isolate;
+}
+
+.row::before {
+  content: "";
+  position: absolute;
+  inset: 0.18em 0;
+  width: var(--fill, 0%);
+  background: var(--accent);
+  border-radius: 1px;
+  z-index: -1;
+  transition: width 420ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  pointer-events: none;
+}
+
+.row.is-done::before {
+  width: 100%;
+}
+
+.row.is-failed .col-name {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 0.28em;
+}
+
+.col-idx,
+.col-len {
+  font-size: 0.68rem;
+  color: var(--ink-quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.col-idx {
+  text-align: right;
+}
+
+.col-name,
+.col-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.col-artist {
+  font-size: 0.74rem;
+  color: var(--ink-quiet);
+}
+
+.col-act {
+  text-align: right;
+}
+
+/* Per-track download arrow. */
+.entry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink-quiet);
+  cursor: pointer;
+  padding: 0;
+  vertical-align: middle;
+  transition: color 140ms ease, transform 140ms ease;
+}
+
+.entry svg {
+  width: 100%;
+  height: 100%;
+}
+
+.entry:hover {
+  color: var(--ink);
+  transform: translateY(2px);
+}
+
+.entry[aria-busy="true"] {
+  opacity: 0.55;
+  cursor: default;
+  transform: none;
+}
+
+.empty {
+  padding: 2.4rem 0;
+  font-size: 0.8rem;
+  color: var(--ink-quiet);
+}
+
+/* ----------------------------------------------------------------- footbar */
+
+.footbar {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 0.9rem var(--side) 1.1rem;
+  margin: 0 calc(var(--side) * -1);
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 1.6ch;
+  z-index: 5;
+}
+
+.meter {
+  flex: 1 1 auto;
+  height: 2px;
+  background: var(--line);
+  position: relative;
+  overflow: hidden;
+}
+
+.meter__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: var(--ink);
+  transition: width 400ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.tally {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 1.8ch;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  color: var(--ink-quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Text actions with a hairline that draws in on hover. */
+.act {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  color: var(--ink-quiet);
+  cursor: pointer;
+  padding: 0 0 0.15em;
+  text-decoration: none;
+  position: relative;
+}
+
+.act::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 140ms ease;
+}
+
+.act:hover {
+  color: var(--ink);
+}
+
+.act:hover::after {
+  transform: scaleX(1);
+}
+
+.act--main {
+  color: var(--ink);
+}
+
+.act--main::after {
+  transform: scaleX(1);
+}
+
+/* ---------------------------------------------------------------- settings */
+
+.sheet {
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--mono);
+  padding: 0;
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: 86dvh;
+}
+
+.sheet::backdrop {
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.sheet__inner {
+  padding: 1.4rem 1.5rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.3rem;
+  max-height: 86dvh;
+  overflow-y: auto;
+}
+
+.sheet__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2ch;
+}
+
+.sheet__head h2 {
+  font-size: 0.95rem;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-transform: lowercase;
+}
+
+fieldset {
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+legend {
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-quiet);
+  margin-bottom: 0.6rem;
+}
+
+.hint {
+  font-size: 0.7rem;
+  line-height: 1.6;
+  color: var(--ink-quiet);
+}
+
+.hint a {
+  color: var(--ink);
+  text-underline-offset: 0.2em;
+}
+
+.sheet label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-quiet);
+}
+
+.sheet input {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  font: inherit;
+  font-size: 0.82rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  padding: 0.4rem 0;
+  outline: 0;
+}
+
+.sheet input:focus {
+  border-bottom-color: var(--ink);
+}
+
+.swatches {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--line);
+  background: var(--sw);
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+  transition: transform 140ms ease;
+}
+
+.swatch:hover {
+  transform: translateY(-2px);
+}
+
+.swatch[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--paper), inset 0 0 0 2px var(--ink);
+}
+
+.sheet__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1.6ch;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+
+.sheet__foot .act {
+  font-size: 0.74rem;
+}
+
+/* ------------------------------------------------------------------ narrow */
+
+@media (max-width: 720px) {
+  :root {
+    --side: 1.35rem;
+    --gutter: 1.3ch;
+  }
+
+  .shell {
+    padding-top: 2.2rem;
+  }
+
+  .ledger__head,
+  .row {
+    grid-template-columns: 6.4ch minmax(0, 1fr) 3.2ch;
+  }
+
+  .col-idx,
+  .col-artist {
+    display: none;
+  }
+
+  .row {
+    padding: 0.7rem 0;
+    font-size: 0.82rem;
+  }
+
+  .footbar {
+    gap: 1.1ch;
+  }
+
+  .tally {
+    gap: 1.2ch;
+    font-size: 0.64rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .row::before,
+  .meter__fill,
+  .go,
+  .gear,
+  .entry,
+  .act::after {
+    transition: none;
+  }
+}

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="sage">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Turn a Spotify link into audio files, straight to your device.">
+  <link rel="icon" href="data:,">
+  <title>VYBE</title>
+  <link rel="stylesheet" href="{{url_for('static', filename='style.css')}}">
+</head>
+
+<body>
+  <main class="shell">
+
+    <header class="masthead">
+      <h1 class="wordmark">VYBE</h1>
+      <button class="gear" id="open-settings" type="button" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"
+          aria-hidden="true">
+          <path
+            d="M10.3 2.6a1.6 1.6 0 0 1 3.4 0l.2 1.3a7.5 7.5 0 0 1 1.8.75l1.05-.78a1.6 1.6 0 0 1 2.4 2.4l-.78 1.05c.34.55.6 1.16.75 1.8l1.3.2a1.6 1.6 0 0 1 0 3.4l-1.3.2a7.5 7.5 0 0 1-.75 1.8l.78 1.05a1.6 1.6 0 0 1-2.4 2.4l-1.05-.78a7.5 7.5 0 0 1-1.8.75l-.2 1.3a1.6 1.6 0 0 1-3.4 0l-.2-1.3a7.5 7.5 0 0 1-1.8-.75l-1.05.78a1.6 1.6 0 0 1-2.4-2.4l.78-1.05a7.5 7.5 0 0 1-.75-1.8l-1.3-.2a1.6 1.6 0 0 1 0-3.4l1.3-.2c.15-.64.41-1.25.75-1.8l-.78-1.05a1.6 1.6 0 0 1 2.4-2.4l1.05.78a7.5 7.5 0 0 1 1.8-.75z" />
+          <circle cx="12" cy="12" r="2.9" />
+        </svg>
+      </button>
+    </header>
+
+    <p class="standfirst" id="standfirst">paste a spotify link</p>
+
+    <form class="intake" id="intake" autocomplete="off">
+      <label class="field">
+        <span class="caret" aria-hidden="true">&gt;</span>
+        <input id="link" type="text" placeholder="open.spotify.com/track/…" aria-label="Spotify link"
+          spellcheck="false" autocapitalize="off">
+      </label>
+      <button class="go" id="go" type="submit" aria-label="Get" title="Get">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M4 12h14M12.5 5.5 19 12l-6.5 6.5" />
+        </svg>
+      </button>
+    </form>
+
+    <section class="ledger" aria-live="polite">
+      <div class="ledger__head">
+        <span class="col-idx">#</span>
+        <span class="col-len">len</span>
+        <span class="col-name">track</span>
+        <span class="col-artist">artist</span>
+        <span class="col-act"></span>
+      </div>
+      <ol class="ledger__rows" id="rows"></ol>
+      <p class="empty" id="empty">nothing here yet — paste a link above</p>
+    </section>
+
+    <footer class="footbar">
+      <div class="meter"><div class="meter__fill" id="meter-fill"></div></div>
+      <div class="tally">
+        <span id="tally">0 / 0</span>
+        <button class="act act--main" id="zip" type="button" hidden>download all</button>
+        {% if donate_url %}
+        <a class="act" href="{{ donate_url }}" target="_blank" rel="noopener noreferrer">donate</a>
+        {% endif %}
+      </div>
+    </footer>
+
+  </main>
+
+  <!-- settings -->
+  <dialog class="sheet" id="settings">
+    <form method="dialog" class="sheet__inner">
+      <div class="sheet__head">
+        <h2>settings</h2>
+        <button class="act" value="close" aria-label="Close">close</button>
+      </div>
+
+      <fieldset>
+        <legend>spotify keys — yours, stored only in this browser</legend>
+        <p class="hint">
+          Create a free app at
+          <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">developer.spotify.com</a>
+          and paste its Client ID and Secret. They never leave your browser except to make your own
+          Spotify request, and this server never stores them.
+        </p>
+        <label>client id
+          <input id="client-id" type="text" autocomplete="off" spellcheck="false" placeholder="32 characters">
+        </label>
+        <label>client secret
+          <input id="client-secret" type="password" autocomplete="off" spellcheck="false" placeholder="32 characters">
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>theme</legend>
+        <div class="swatches" id="swatches"></div>
+      </fieldset>
+
+      <div class="sheet__foot">
+        <button class="act" value="close">cancel</button>
+        <button class="act act--main" id="save-settings" type="button">save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="{{url_for('static', filename='app.js')}}"></script>
+</body>
+
+</html>
