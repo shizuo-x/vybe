@@ -57,7 +57,9 @@
       <div class="tally">
         <span id="tally">0 / 0</span>
         <button class="act act--main" id="zip" type="button" hidden>download all</button>
-        {% if donate_url %}
+        {% if paypal_client_id %}
+        <button class="act" id="donate" type="button">donate</button>
+        {% elif donate_url %}
         <a class="act" href="{{ donate_url }}" target="_blank" rel="noopener noreferrer">donate</a>
         {% endif %}
       </div>
@@ -101,6 +103,27 @@
     </form>
   </dialog>
 
+  <!-- donate -->
+  {% if paypal_client_id %}
+  <dialog class="sheet sheet--narrow" id="donate-sheet">
+    <div class="sheet__inner">
+      <div class="sheet__head">
+        <h2>keep vybe alive</h2>
+        <button class="act" id="close-donate" type="button">close</button>
+      </div>
+      <p class="hint">No accounts, no ads, no tracking. If it saved you time, a coffee is appreciated.</p>
+      <div id="paypal-button-container"></div>
+      <p class="hint hint--small" id="donate-status" hidden></p>
+    </div>
+  </dialog>
+  {% endif %}
+
+  <script>
+    window.VYBE_PAYPAL_CLIENT_ID = "{{ paypal_client_id }}";
+  </script>
+  {% if paypal_client_id %}
+  <script src="https://www.paypal.com/sdk/js?client-id={{ paypal_client_id }}&currency=USD&components=buttons"></script>
+  {% endif %}
   <script src="{{url_for('static', filename='app.js')}}"></script>
 </body>
 

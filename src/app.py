@@ -40,8 +40,12 @@ from zipstream import ZipStream
 
 APP_NAME = "VYBE"
 MAX_TRACKS_PER_JOB = 500
-# Donation target. Kept out of the source so a public repo never hardcodes one
-# person's payment account; set DONATE_URL at deploy time and the link appears.
+# Donations. A PayPal *Client ID* is a public identifier (PayPal's docs and every
+# site embedding the JS SDK expose it), so it is safe to ship. It is not a secret;
+# the matching secret is never used here and never leaves PayPal.
+# Set PAYPAL_DONATE_CLIENT_ID to render the donate button; empty hides it entirely.
+PAYPAL_CLIENT_ID = os.environ.get("PAYPAL_DONATE_CLIENT_ID", "")
+# Optional: a plain paypal.me-style link, used if no client id is configured.
 DONATE_URL = os.environ.get("DONATE_URL", "")
 MIN_AUDIO_BYTES = 60 * 1024
 
@@ -681,7 +685,8 @@ def _looks_spotify(link):
 
 @app.route("/")
 def home():
-    return render_template("base.html", donate_url=DONATE_URL)
+    return render_template("base.html", donate_url=DONATE_URL,
+                           paypal_client_id=PAYPAL_CLIENT_ID)
 
 
 @app.route("/api/health")

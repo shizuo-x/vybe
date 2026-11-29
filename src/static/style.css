@@ -573,6 +573,31 @@ legend {
   font-size: 0.74rem;
 }
 
+/* Donate sheet: PayPal renders its own button inside this box, so keep the
+   container plain and let the iframe be the only chrome. */
+.sheet--narrow {
+  width: min(22rem, calc(100vw - 2rem));
+}
+
+#paypal-button-container {
+  min-height: 3rem;
+  display: flex;
+  justify-content: center;
+}
+
+#paypal-button-container iframe {
+  max-width: 100%;
+}
+
+.hint--small {
+  font-size: 0.64rem;
+}
+
+#close-donate,
+#donate {
+  font-size: 0.7rem;
+}
+
 /* ------------------------------------------------------------------ narrow */
 
 @media (max-width: 720px) {

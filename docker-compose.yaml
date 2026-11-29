@@ -16,7 +16,10 @@ services:
       - PER_IP_JOBS=2
       - MAX_CANDIDATES=5
       - THREAD_LIMIT=2
-      # Public payment link for the donate button. Leave empty to hide it.
+      # PayPal Client ID is a PUBLIC identifier (every site embedding the JS SDK
+      # exposes it), safe to ship. Leave empty to hide the donate button.
+      - PAYPAL_DONATE_CLIENT_ID=${PAYPAL_DONATE_CLIENT_ID:-}
+      # Or a plain payment link, used when no client id is set.
       - DONATE_URL=${DONATE_URL:-}
     volumes:
       # Optional: drop a cookies.txt here if YouTube starts demanding one.

@@ -289,6 +289,54 @@ for (const b of el.settings.querySelectorAll('button[value="close"]')) {
   });
 }
 
+/* -------------------------------------------------------------------- donate */
+
+const donateBtn = document.getElementById("donate");
+const donateSheet = document.getElementById("donate-sheet");
+
+if (donateBtn && donateSheet && window.VYBE_PAYPAL_CLIENT_ID) {
+  let rendered = false;
+
+  const renderPaypal = () => {
+    if (rendered || !window.paypal || !window.paypal.Buttons) return false;
+    try {
+      window.paypal.Buttons({
+        style: { shape: "rect", color: "black", layout: "vertical", label: "donate" },
+        createOrder: (data, actions) => actions.order.create({
+          purchase_units: [{ description: "VYBE donation", amount: { value: "3.00", currency_code: "USD" } }],
+        }),
+        onApprove: (data, actions) => actions.order.capture().then(() => {
+          const s = document.getElementById("donate-status");
+          s.hidden = false;
+          s.textContent = "thank you — donation received.";
+        }),
+        onError: () => {
+          const s = document.getElementById("donate-status");
+          s.hidden = false;
+          s.textContent = "paypal could not complete that. please try again.";
+        },
+      }).render("#paypal-button-container");
+      rendered = true;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  donateBtn.addEventListener("click", () => {
+    donateSheet.showModal();
+    // The SDK may still be loading on first open; poll briefly for it.
+    if (!renderPaypal()) {
+      let tries = 0;
+      const t = setInterval(() => {
+        if (renderPaypal() || ++tries > 20) clearInterval(t);
+      }, 250);
+    }
+  });
+
+  document.getElementById("close-donate").addEventListener("click", () => donateSheet.close());
+}
+
 /* --------------------------------------------------------------------- boot */
 
 el.swatches.innerHTML = THEMES.map((t) =>
