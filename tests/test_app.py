@@ -163,6 +163,53 @@ class TestHealth:
         assert b"VYBE" in r.data
 
 
+class TestFormatSelection:
+    def test_default_is_mp3(self):
+        assert vybe_app._norm_format(None) == "mp3"
+        assert vybe_app._norm_format("") == "mp3"
+        assert vybe_app._norm_format("MP3") == "mp3"
+
+    def test_flac_accepted_case_insensitively(self):
+        assert vybe_app._norm_format("flac") == "flac"
+        assert vybe_app._norm_format("FLAC") == "flac"
+        assert vybe_app._norm_format(" Flac ") == "flac"
+
+    def test_unknown_falls_back_to_default(self):
+        """A hostile/typo format must never reach ffmpeg."""
+        for bad in ("wav", "../../etc/passwd", "mp3;rm -rf /", None):
+            assert vybe_app._norm_format(bad) == "mp3"
+
+    def test_format_metadata(self):
+        assert vybe_app.FORMATS["flac"]["ext"] == ".flac"
+        assert vybe_app.FORMATS["flac"]["mime"] == "audio/flac"
+        assert vybe_app.FORMATS["mp3"]["mime"] == "audio/mpeg"
+
+    def test_job_carries_codec_into_snapshot(self):
+        v = vybe_app.vybe
+        job, err = v.new_job("https://open.spotify.com/track/x",
+                             {"client_id": "a", "client_secret": "b"}, "1.1.1.1", "flac")
+        assert err is None
+        assert job is not None
+        assert job.codec == "flac"
+        assert job.snapshot()["format"] == "flac"
+        v.drop_job(job.id)
+
+    def test_ydl_opts_use_flac_codec(self):
+        """The postprocessor must actually ask ffmpeg for flac."""
+        v = vybe_app.vybe
+        opts = v._ydl_opts("stem", "bestaudio/best", "default", "/tmp", "/tmp",
+                           lambda d: None, "flac")
+        pp = [p for p in opts["postprocessors"] if p["key"] == "FFmpegExtractAudio"][0]
+        assert pp["preferredcodec"] == "flac"
+
+    def test_ydl_opts_default_mp3(self):
+        v = vybe_app.vybe
+        opts = v._ydl_opts("stem", "bestaudio/best", "default", "/tmp", "/tmp",
+                           lambda d: None)
+        pp = [p for p in opts["postprocessors"] if p["key"] == "FFmpegExtractAudio"][0]
+        assert pp["preferredcodec"] == "mp3"
+
+
 @pytest.fixture
 def client():
     vybe_app.app.config["TESTING"] = True

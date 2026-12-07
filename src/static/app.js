@@ -11,7 +11,11 @@
 const DONE = new Set(["Processing Complete", "File Already Exists"]);
 const FAILED = new Set(["Download Failed", "No Link Found", "Search Failed", "Stopped"]);
 const THEMES = ["sage", "lilac", "butter", "blush", "slate"];
-const STORE = { creds: "vybe.creds", theme: "vybe.theme" };
+const STORE = { creds: "vybe.creds", theme: "vybe.theme", format: "vybe.format" };
+const FORMAT_NOTES = {
+  mp3: "smaller files, plays everywhere.",
+  flac: "lossless container — no extra generation loss, larger files. source audio is still whatever YouTube serves (no true lossless master exists there).",
+};
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -21,6 +25,7 @@ const el = {
   settings: $("settings"), openSettings: $("open-settings"),
   clientId: $("client-id"), clientSecret: $("client-secret"),
   swatches: $("swatches"), saveSettings: $("save-settings"),
+  formats: $("formats"), formatNote: $("format-note"),
 };
 
 const views = new Map();
@@ -49,6 +54,21 @@ function applyTheme(name) {
   for (const b of el.swatches.querySelectorAll(".swatch")) {
     b.setAttribute("aria-pressed", String(b.dataset.theme === theme));
   }
+}
+
+function readFormat() {
+  const v = localStorage.getItem(STORE.format);
+  return v === "flac" ? "flac" : "mp3";
+}
+
+function applyFormat(name) {
+  const fmt = name === "flac" ? "flac" : "mp3";
+  localStorage.setItem(STORE.format, fmt);
+  for (const b of el.formats.querySelectorAll(".seg")) {
+    b.setAttribute("aria-pressed", String(b.dataset.format === fmt));
+  }
+  if (el.formatNote) el.formatNote.textContent = FORMAT_NOTES[fmt];
+  return fmt;
 }
 
 /* ------------------------------------------------------------------- render */
@@ -233,7 +253,7 @@ el.intake.addEventListener("submit", async (e) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "omit",
-      body: JSON.stringify({ link, ...creds }),
+      body: JSON.stringify({ link, format: readFormat(), ...creds }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "could not read that link");
@@ -260,10 +280,16 @@ function openSettings() {
   el.clientId.value = creds.client_id || "";
   el.clientSecret.value = creds.client_secret || "";
   applyTheme(localStorage.getItem(STORE.theme));
+  applyFormat(readFormat());
   el.settings.showModal();
 }
 
 el.openSettings.addEventListener("click", openSettings);
+
+el.formats.addEventListener("click", (e) => {
+  const b = e.target.closest(".seg");
+  if (b) applyFormat(b.dataset.format);
+});
 
 el.swatches.addEventListener("click", (e) => {
   const b = e.target.closest(".swatch");
@@ -351,4 +377,5 @@ for (const b of el.swatches.querySelectorAll(".swatch")) {
 }
 
 applyTheme(localStorage.getItem(STORE.theme) || "sage");
+applyFormat(readFormat());
 el.link.focus();

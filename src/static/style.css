@@ -452,7 +452,8 @@ body {
   font-family: var(--mono);
   padding: 0;
   width: min(34rem, calc(100vw - 2rem));
-  max-height: 86dvh;
+  /* Tall enough to show keys + theme + format without hunting for a scrollbar. */
+  max-height: min(86dvh, 46rem);
 }
 
 .sheet::backdrop {
@@ -591,6 +592,34 @@ legend {
 
 .hint--small {
   font-size: 0.64rem;
+}
+
+/* Format picker: two plain segments, ink-filled when chosen. */
+.segmented {
+  display: flex;
+  gap: 0;
+  border: 1px solid var(--ink);
+  width: fit-content;
+}
+
+.seg {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  padding: 0.4rem 1.4ch;
+  cursor: pointer;
+}
+
+.seg+.seg {
+  border-left: 1px solid var(--ink);
+}
+
+.seg[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
 }
 
 #close-donate,

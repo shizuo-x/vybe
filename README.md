@@ -107,6 +107,20 @@ Requires `ffmpeg` and (for YouTube's JS challenges) `deno` on `PATH`.
 
 ---
 
+## Audio format
+
+Pick **mp3** or **flac** in settings (stored per browser).
+
+A word on FLAC, because it is easy to oversell: **YouTube has no lossless source.**
+The best stream it offers is opus ~134 kbps or m4a ~130 kbps. Choosing FLAC in VYBE
+decodes that and re-encodes losslessly to 24-bit FLAC, so the file is lossless *from
+that point on* — no further generation loss, and it survives editing/transcoding
+better than an mp3. It is **not** bit-perfect to the studio master, because that
+master never reaches YouTube.
+
+Practically: FLAC is ~5x larger (≈32 MB per track vs ≈6 MB) and takes longer to
+produce. mp3 V0 is the sensible default for phones; FLAC if you are archiving.
+
 ## Configuration
 
 All optional — the defaults are sensible.

@@ -81,6 +81,21 @@ CLIENT_LADDER = ("default", "android_vr", "mweb")
 DONE_STATUSES = {"Processing Complete", "File Already Exists"}
 FAILED_STATUSES = {"Download Failed", "No Link Found", "Search Failed", "Stopped"}
 
+# Output formats. Note on FLAC: YouTube serves no lossless source (best is opus
+# ~134k / m4a ~130k), so FLAC is a lossless *container* around a lossy original.
+# It avoids any further generation loss and is the best available; it is not
+# bit-perfect to the studio master. The UI says so rather than implying otherwise.
+FORMATS = {
+    "mp3": {"ext": ".mp3", "mime": "audio/mpeg", "label": "mp3"},
+    "flac": {"ext": ".flac", "mime": "audio/flac", "label": "flac"},
+}
+DEFAULT_FORMAT = "mp3"
+
+
+def _norm_format(value):
+    v = (value or "").strip().lower()
+    return v if v in FORMATS else DEFAULT_FORMAT
+
 
 # --------------------------------------------------------------------- helpers
 
@@ -151,11 +166,12 @@ class Job:
     streamed or zipped to the client, then deleted before the next begins.
     """
 
-    def __init__(self, job_id, link, creds, workdir):
+    def __init__(self, job_id, link, creds, workdir, codec="mp3"):
         self.id = job_id
         self.link = link
         self.creds = creds
         self.workdir = workdir
+        self.codec = _norm_format(codec)
         self.created = time.time()
         self.status = "reading"
         self.error = None
@@ -176,6 +192,7 @@ class Job:
                 "id": self.id,
                 "status": self.status,
                 "error": self.error,
+                "format": self.codec,
                 "total": len(self.tracks),
                 "done": sum(1 for t in self.tracks if t.get("Status") in DONE_STATUSES),
                 "failed": sum(1 for t in self.tracks if t.get("Status") in FAILED_STATUSES),
@@ -408,7 +425,22 @@ class Vybe:
 
     # -- fetch one track ---------------------------------------------------
 
-    def _ydl_opts(self, out_stem, fmt, client, home, temp_dir, hook):
+    def _ydl_opts(self, out_stem, fmt, client, home, temp_dir, hook, codec="mp3"):
+        if codec == "flac":
+            # 'flac' as preferredcodec makes yt-dlp decode the lossy source and
+            # re-encode losslessly; -compression_level 5 is the speed/size knee.
+            audio_pp = {
+                "key": "FFmpegExtractAudio",
+                "preferredcodec": "flac",
+                "preferredquality": "0",
+                "nopostoverwrites": False,
+            }
+        else:
+            audio_pp = {
+                "key": "FFmpegExtractAudio",
+                "preferredcodec": "mp3",
+                "preferredquality": "0",
+            }
         opts = {
             "logger": self.logger,
             "ffmpeg_location": "/usr/bin/ffmpeg",
@@ -427,19 +459,23 @@ class Vybe:
             "ignoreerrors": False,
             "progress_hooks": [hook],
             "postprocessors": [
-                {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "0"},
+                audio_pp,
                 {"key": "EmbedThumbnail"},
                 {"key": "FFmpegMetadata"},
             ],
         }
+        if codec == "flac":
+            opts["postprocessor_args"] = {"extractaudio": ["-compression_level", "5"]}
         if client != "default":
             opts["extractor_args"] = {"youtube": {"player_client": [client]}}
         if self.cookies_path:
             opts["cookiefile"] = self.cookies_path
         return opts
 
-    def fetch_track(self, track, out_dir, on_progress=None):
+    def fetch_track(self, track, out_dir, on_progress=None, codec="mp3"):
         """Download one track into out_dir. Returns path or raises RuntimeError."""
+        codec = _norm_format(codec)
+        want_ext = FORMATS[codec]["ext"]
         stem = safe_filename(f"{track['Title']} - {track['Artist']}")
         try:
             urls = self.candidates(track)
@@ -450,8 +486,11 @@ class Vybe:
 
         last = "unknown error"
         for url in urls:
+            dead_url = False
             for client in CLIENT_LADDER:
                 for fmt in FORMAT_LADDER:
+                    if dead_url:
+                        break
                     tmp_home = tempfile.mkdtemp(prefix="vybe-", dir=out_dir)
 
                     def hook(d):
@@ -464,11 +503,11 @@ class Vybe:
                                 on_progress(100)
 
                     try:
-                        opts = self._ydl_opts(stem, fmt, client, tmp_home, tmp_home, hook)
+                        opts = self._ydl_opts(stem, fmt, client, tmp_home, tmp_home, hook, codec)
                         with yt_dlp.YoutubeDL(opts) as ydl:
                             ydl.download([url])
                         made = [f for f in os.listdir(tmp_home)
-                                if f.endswith(".mp3") and not f.endswith(".part")]
+                                if f.endswith(want_ext) and not f.endswith(".part")]
                         made = [f for f in made
                                 if os.path.getsize(os.path.join(tmp_home, f)) >= MIN_AUDIO_BYTES]
                         if made:
@@ -482,19 +521,18 @@ class Vybe:
                         last = (str(e).splitlines() or [""])[0][:180]
                         if on_progress:
                             on_progress(0)
-                        shutil.rmtree(tmp_home, ignore_errors=True)
+                        # A dead URL must abandon every client/format, not just
+                        # the current inner loop -- this flag is what does that.
                         if _is_permanent(last):
-                            break       # this URL is dead, next candidate
-                        continue
-                    shutil.rmtree(tmp_home, ignore_errors=True)
-                else:
-                    continue
-                break
+                            dead_url = True
+                            break
+                    finally:
+                        shutil.rmtree(tmp_home, ignore_errors=True)
         raise RuntimeError(last or "download failed")
 
     # -- jobs --------------------------------------------------------------
 
-    def new_job(self, link, creds, ip):
+    def new_job(self, link, creds, ip, codec="mp3"):
         allowed, wait = self.limiter.allow(ip)
         if not allowed:
             return None, f"Too many jobs from your address. Try again in {wait}s."
@@ -507,7 +545,7 @@ class Vybe:
         job_id = uuid.uuid4().hex[:14]
         workdir = os.path.join(self.work_root, "vybe-jobs", job_id)
         os.makedirs(workdir, exist_ok=True)
-        job = Job(job_id, link, creds, workdir)
+        job = Job(job_id, link, creds, workdir, codec)
         with self._jobs_lock:
             self._jobs[job_id] = job
         threading.Thread(target=self._resolve_job, args=(job,), daemon=True).start()
@@ -567,6 +605,7 @@ class Vybe:
             path = self.fetch_track(
                 track, tmp_dir,
                 on_progress=lambda p: job.mark(index, Progress=p, Status=f"{p:g}% Downloaded"),
+                codec=job.codec,
             )
             size = os.path.getsize(path)
             job.mark(index, Status="Processing Complete", Progress=100)
@@ -584,7 +623,8 @@ class Vybe:
                     shutil.rmtree(tmp_dir, ignore_errors=True)
                     job.active = False
 
-            resp = Response(stream_with_context(generate()), mimetype="audio/mpeg")
+            resp = Response(stream_with_context(generate()),
+                            mimetype=FORMATS[job.codec]["mime"])
             resp.headers["Content-Length"] = str(size)
             resp.headers["Content-Disposition"] = f'attachment; filename="{name}"'
             resp.headers["X-Accel-Buffering"] = "no"
@@ -623,6 +663,7 @@ class Vybe:
                             track, tmp_dir,
                             on_progress=lambda p, _i=i: job.mark(
                                 _i, Progress=p, Status=f"{p:g}% Downloaded"),
+                            codec=job.codec,
                         )
                         arc = os.path.basename(path)
                         # Two Spotify entries can collapse to one filename.
@@ -700,7 +741,8 @@ def api_resolve():
     link = (payload.get("link") or "").strip()
     if not _looks_spotify(link):
         return jsonify({"status": "error", "error": "Paste a Spotify link."}), 400
-    job, err = vybe.new_job(link, _creds_from(payload), _client_ip())
+    job, err = vybe.new_job(link, _creds_from(payload), _client_ip(),
+                            _norm_format(payload.get("format")))
     if err:
         return jsonify({"status": "error", "error": err}), 429
     return jsonify({"status": "ok", "id": job.id})
