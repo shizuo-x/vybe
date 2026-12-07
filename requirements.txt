@@ -5,3 +5,4 @@ yt-dlp[default]>=2026.11.23
 ytmusicapi>=1.11.5
 spotipy>=2.24.0
 thefuzz>=0.22.1
+qobuz-dl>=0.9.8

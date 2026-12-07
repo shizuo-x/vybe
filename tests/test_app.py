@@ -10,6 +10,7 @@ import io
 import os
 import sys
 import zipfile
+from unittest import mock
 
 import pytest
 
@@ -161,6 +162,80 @@ class TestHealth:
         r = client.get("/")
         assert r.status_code == 200
         assert b"VYBE" in r.data
+
+
+class TestLossless:
+    """The guarantees that stop VYBE from mislabelling lossy audio as FLAC."""
+
+    def test_unavailable_without_credentials(self):
+        from lossless import Qobuz, LosslessUnavailable
+        q = Qobuz()
+        assert q.available() is False
+        with pytest.raises(LosslessUnavailable) as e:
+            q.client()
+        assert "qobuz" in str(e.value).lower()
+
+    def test_available_with_credentials(self):
+        from lossless import Qobuz
+        assert Qobuz(email="a@b.c", password="x").available() is True
+
+    def test_quality_codes_are_lossless_only(self):
+        from lossless import Qobuz, LOSSLESS_QUALITIES
+        # 5 is MP3 and must never be accepted as a lossless quality.
+        assert 5 not in LOSSLESS_QUALITIES
+        assert Qobuz(quality=5).quality == 6
+
+    def test_lossy_result_is_rejected(self, tmp_path):
+        """If Qobuz hands back an mp3, that must raise rather than ship as FLAC."""
+        from lossless import Qobuz, LosslessUnavailable
+        q = Qobuz(email="a@b.c", password="x")
+        fake = mock.MagicMock()
+        fake.search_by_type.return_value = [{"id": "123", "isrc": "ABC"}]
+
+        def fake_download(item_id, album=True, alt_path=None):
+            (tmp_path / "Track.mp3").write_bytes(b"\0" * 200_000)
+
+        fake.download_from_id.side_effect = fake_download
+        q._client = fake
+        with pytest.raises(LosslessUnavailable) as e:
+            q.download_track(str(tmp_path), isrc="ABC", title="T", artist="A")
+        assert "lossy" in str(e.value).lower()
+
+    def test_flac_result_accepted(self, tmp_path):
+        from lossless import Qobuz
+        q = Qobuz(email="a@b.c", password="x")
+        fake = mock.MagicMock()
+        fake.search_by_type.return_value = [{"id": "123", "isrc": "ABC"}]
+
+        def fake_download(item_id, album=True, alt_path=None):
+            (tmp_path / "Track.flac").write_bytes(b"fLaC" + b"\0" * 200_000)
+
+        fake.download_from_id.side_effect = fake_download
+        q._client = fake
+        path, quality = q.download_track(str(tmp_path), isrc="ABC")
+        assert path.endswith(".flac")
+        assert quality == 6
+
+    def test_isrc_match_is_exact(self, tmp_path):
+        """ISRC identifies the recording; a near-miss must not be used."""
+        from lossless import Qobuz
+        q = Qobuz(email="a@b.c", password="x")
+        fake = mock.MagicMock()
+        fake.search_by_type.return_value = [
+            {"id": "wrong", "isrc": "ZZZZZ0000000"},
+            {"id": "right", "isrc": "IEACJ1400147"},
+        ]
+        q._client = fake
+        assert q.find_by_isrc("IEACJ1400147") == "right"
+
+    def test_strict_flac_never_falls_back(self):
+        """With strict on and no Qobuz account, a flac request must fail loudly."""
+        v = vybe_app.vybe
+        with pytest.raises(RuntimeError) as e:
+            v.fetch_track(
+                {"Title": "T", "Artist": "A", "Isrc": "", "DurationMs": 0},
+                "/tmp", codec="flac", lossless=None, strict_lossless=True)
+        assert "lossless" in str(e.value).lower()
 
 
 class TestFormatSelection:

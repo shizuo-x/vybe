@@ -622,6 +622,27 @@ legend {
   color: var(--paper);
 }
 
+/* Checkbox row inside settings. */
+.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.7ch;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.7rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.check input {
+  width: 0.85rem;
+  height: 0.85rem;
+  accent-color: var(--ink);
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
 #close-donate,
 #donate {
   font-size: 0.7rem;

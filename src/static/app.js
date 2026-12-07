@@ -11,7 +11,7 @@
 const DONE = new Set(["Processing Complete", "File Already Exists"]);
 const FAILED = new Set(["Download Failed", "No Link Found", "Search Failed", "Stopped"]);
 const THEMES = ["sage", "lilac", "butter", "blush", "slate"];
-const STORE = { creds: "vybe.creds", theme: "vybe.theme", format: "vybe.format" };
+const STORE = { creds: "vybe.creds", theme: "vybe.theme", format: "vybe.format", qobuz: "vybe.qobuz" };
 const FORMAT_NOTES = {
   mp3: "smaller files, plays everywhere.",
   flac: "lossless container — no extra generation loss, larger files. source audio is still whatever YouTube serves (no true lossless master exists there).",
@@ -26,6 +26,8 @@ const el = {
   clientId: $("client-id"), clientSecret: $("client-secret"),
   swatches: $("swatches"), saveSettings: $("save-settings"),
   formats: $("formats"), formatNote: $("format-note"),
+  qobuzEmail: $("qobuz-email"), qobuzPassword: $("qobuz-password"),
+  losslessStrict: $("lossless-strict"), qobuzSet: $("qobuz-fieldset"),
 };
 
 const views = new Map();
@@ -67,8 +69,29 @@ function applyFormat(name) {
   for (const b of el.formats.querySelectorAll(".seg")) {
     b.setAttribute("aria-pressed", String(b.dataset.format === fmt));
   }
-  if (el.formatNote) el.formatNote.textContent = FORMAT_NOTES[fmt];
+  if (el.formatNote) {
+    const q = readQobuz();
+    if (fmt === "flac" && q.email) {
+      el.formatNote.textContent = "real lossless from your Qobuz account (matched by ISRC).";
+    } else if (fmt === "flac") {
+      el.formatNote.textContent = FORMAT_NOTES.flac + " add a Qobuz account below for true lossless.";
+    } else {
+      el.formatNote.textContent = FORMAT_NOTES[fmt];
+    }
+  }
   return fmt;
+}
+
+function readQobuz() {
+  try {
+    return JSON.parse(localStorage.getItem(STORE.qobuz) || "null") || {};
+  } catch {
+    return {};
+  }
+}
+
+function writeQobuz(q) {
+  localStorage.setItem(STORE.qobuz, JSON.stringify(q));
 }
 
 /* ------------------------------------------------------------------- render */
@@ -119,7 +142,15 @@ function paint(view, t) {
   view.name.textContent = t.title || "";
   view.artist.textContent = t.artist || "";
   view.len.textContent = durationOf(t.duration_ms);
-  view.li.title = failed ? (t.title || "") + " — " + (t.status || "") : (t.title || "");
+  // Lossless provenance matters: a transcoded FLAC is not the same as a real one.
+  if (t.trueLossless) {
+    view.len.textContent = (view.len.textContent || "") + " ·LL";
+  } else if (t.losslessError && (t.status || "").includes("Fail")) {
+    view.len.textContent = durationOf(t.duration_ms);
+  }
+  view.li.title = failed
+    ? (t.title || "") + " — " + (t.status || "") + (t.losslessError ? " (" + t.losslessError + ")" : "")
+    : (t.title || "") + (t.trueLossless ? " — true lossless" : "");
   view.btn.disabled = false;
 }
 
@@ -233,6 +264,7 @@ el.intake.addEventListener("submit", async (e) => {
   if (!link) return;
 
   const creds = readCreds();
+  const q = readQobuz();
   if (!creds.client_id || !creds.client_secret) {
     el.standfirst.textContent = "add your Spotify keys first";
     openSettings();
@@ -253,7 +285,15 @@ el.intake.addEventListener("submit", async (e) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "omit",
-      body: JSON.stringify({ link, format: readFormat(), ...creds }),
+      body: JSON.stringify({
+        link,
+        format: readFormat(),
+        qobuz_email: q.email,
+        qobuz_password: q.password,
+        qobuz_quality: 6,
+        lossless_strict: q.strict === true,
+        ...creds,
+      }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "could not read that link");
@@ -279,6 +319,10 @@ function openSettings() {
   const creds = readCreds();
   el.clientId.value = creds.client_id || "";
   el.clientSecret.value = creds.client_secret || "";
+  const qq = readQobuz();
+  el.qobuzEmail.value = qq.email || "";
+  el.qobuzPassword.value = qq.password || "";
+  el.losslessStrict.checked = qq.strict === true;
   applyTheme(localStorage.getItem(STORE.theme));
   applyFormat(readFormat());
   el.settings.showModal();
@@ -301,9 +345,15 @@ el.saveSettings.addEventListener("click", () => {
     client_id: el.clientId.value.trim(),
     client_secret: el.clientSecret.value.trim(),
   });
+  writeQobuz({
+    email: el.qobuzEmail.value.trim(),
+    password: el.qobuzPassword.value,
+    strict: el.losslessStrict.checked,
+  });
   applyTheme(localStorage.getItem(STORE.theme));
+  applyFormat(readFormat());
   el.settings.close();
-  el.standfirst.textContent = "keys saved to this browser";
+  el.standfirst.textContent = "saved to this browser";
 });
 
 /* hide the close-on-enter behaviour of method="dialog" forms */

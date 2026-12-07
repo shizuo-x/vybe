@@ -105,6 +105,27 @@
         <p class="hint hint--small" id="format-note"></p>
       </fieldset>
 
+      <fieldset id="qobuz-fieldset">
+        <legend>qobuz account — for real lossless</legend>
+        <p class="hint">
+          YouTube has no lossless source, so a FLAC made from it is only a
+          re-wrap of lossy audio. For genuine CD/Hi-Res lossless, add your own
+          Qobuz account: tracks are matched by ISRC and downloaded at your
+          account's quality. Without this, flac falls back to YouTube (lossy
+          source) unless you turn the fallback off below.
+        </p>
+        <label>qobuz email
+          <input id="qobuz-email" type="text" autocomplete="off" spellcheck="false" placeholder="you@example.com">
+        </label>
+        <label>qobuz password
+          <input id="qobuz-password" type="password" autocomplete="off" spellcheck="false" placeholder="••••••••">
+        </label>
+        <label class="check">
+          <input id="lossless-strict" type="checkbox">
+          <span>strict lossless — never fall back to a lossy source</span>
+        </label>
+      </fieldset>
+
       <div class="sheet__foot">
         <button class="act" value="close">cancel</button>
         <button class="act act--main" id="save-settings" type="button">save</button>
