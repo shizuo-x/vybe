@@ -5,8 +5,11 @@ services:
     container_name: vybe
     restart: unless-stopped
     ports:
-      # :5000 locally, so VYBE simply takes over where SpotTube was.
-      - "5000:5000"
+      # Host port is configurable so local and server can differ without the
+      # compose file drifting out of sync (it is rsynced to the host verbatim).
+      # Local defaults to 5000 (takes over from SpotTube); the server sets
+      # VYBE_PORT=8099 in its .env.
+      - "${VYBE_PORT:-5000}:5000"
     environment:
       # No Spotify credentials here on purpose. Visitors supply their own in the
       # browser; the server only uses them to make that visitor's own request.
