@@ -81,21 +81,6 @@ CLIENT_LADDER = ("default", "android_vr", "mweb")
 DONE_STATUSES = {"Processing Complete", "File Already Exists"}
 FAILED_STATUSES = {"Download Failed", "No Link Found", "Search Failed", "Stopped"}
 
-# Output formats. Note on FLAC: YouTube serves no lossless source (best is opus
-# ~134k / m4a ~130k), so FLAC is a lossless *container* around a lossy original.
-# It avoids any further generation loss and is the best available; it is not
-# bit-perfect to the studio master. The UI says so rather than implying otherwise.
-FORMATS = {
-    "mp3": {"ext": ".mp3", "mime": "audio/mpeg", "label": "mp3"},
-    "flac": {"ext": ".flac", "mime": "audio/flac", "label": "flac"},
-}
-DEFAULT_FORMAT = "mp3"
-
-
-def _norm_format(value):
-    v = (value or "").strip().lower()
-    return v if v in FORMATS else DEFAULT_FORMAT
-
 
 # --------------------------------------------------------------------- helpers
 
@@ -166,14 +151,11 @@ class Job:
     streamed or zipped to the client, then deleted before the next begins.
     """
 
-    def __init__(self, job_id, link, creds, workdir, codec="mp3", lossless=None):
+    def __init__(self, job_id, link, creds, workdir):
         self.id = job_id
         self.link = link
         self.creds = creds
         self.workdir = workdir
-        self.codec = _norm_format(codec)
-        self.lossless = lossless
-        self.lossless_strict = False
         self.created = time.time()
         self.status = "reading"
         self.error = None
@@ -194,8 +176,6 @@ class Job:
                 "id": self.id,
                 "status": self.status,
                 "error": self.error,
-                "format": self.codec,
-                "lossless": bool(self.lossless and self.lossless.available()),
                 "total": len(self.tracks),
                 "done": sum(1 for t in self.tracks if t.get("Status") in DONE_STATUSES),
                 "failed": sum(1 for t in self.tracks if t.get("Status") in FAILED_STATUSES),
@@ -207,9 +187,6 @@ class Job:
                         "duration_ms": t.get("DurationMs") or 0,
                         "status": t.get("Status"),
                         "progress": t.get("Progress") or 0,
-                        "isrc": t.get("Isrc") or "",
-                        "trueLossless": bool(t.get("TrueLossless")),
-                        "losslessError": t.get("LosslessError") or "",
                     }
                     for n, t in enumerate(self.tracks)
                 ],
@@ -265,13 +242,12 @@ class Vybe:
             client_id=client_id, client_secret=client_secret))
 
     @staticmethod
-    def _track_row(name, artists, duration_ms, folder, isrc=None):
+    def _track_row(name, artists, duration_ms, folder):
         return {
             "Artist": ", ".join(artists),
             "Title": name,
             "DurationMs": duration_ms or 0,
             "Folder": folder,
-            "Isrc": isrc or "",
             "Status": "Queued",
             "Progress": 0,
         }
@@ -284,8 +260,7 @@ class Vybe:
         if "/track/" in link or link.startswith("spotify:track:"):
             t = sp.track(link)
             return [self._track_row(t["name"], [a["name"] for a in t["artists"]],
-                                    t.get("duration_ms"), "",
-                                    (t.get("external_ids") or {}).get("isrc"))]
+                                    t.get("duration_ms"), "")]
 
         if "/album/" in link or link.startswith("spotify:album:"):
             meta = sp.album(link)
@@ -302,8 +277,7 @@ class Vybe:
                 if key in seen:
                     continue
                 seen.add(key)
-                out.append(self._track_row(it["name"], names, it.get("duration_ms"), folder,
-                                           (it.get("external_ids") or {}).get("isrc")))
+                out.append(self._track_row(it["name"], names, it.get("duration_ms"), folder))
             return out
 
         if "/artist/" in link or link.startswith("spotify:artist:"):
@@ -334,14 +308,13 @@ class Vybe:
                     if key in seen:
                         continue
                     seen.add(key)
-                    out.append(self._track_row(it["name"], names, it.get("duration_ms"), folder,
-                                           (it.get("external_ids") or {}).get("isrc")))
+                    out.append(self._track_row(it["name"], names, it.get("duration_ms"), folder))
             return out
 
         # playlist (also the fallback for spotify:playlist: URLs)
         meta = sp.playlist(link, fields="name,tracks(total)")
         folder = meta.get("name", "")
-        fields = "items(track(name,artists(name),duration_ms,external_ids)),next"
+        fields = "items(track(name,artists(name),duration_ms)),next"
         page = sp.playlist_items(link, fields=fields, limit=100)
         seen = set()
         while True:
@@ -354,8 +327,7 @@ class Vybe:
                 if key in seen:
                     continue
                 seen.add(key)
-                out.append(self._track_row(tr["name"], names, tr.get("duration_ms"), folder,
-                                           (tr.get("external_ids") or {}).get("isrc")))
+                out.append(self._track_row(tr["name"], names, tr.get("duration_ms"), folder))
             if not page.get("next"):
                 break
             page = sp.next(page)
@@ -436,22 +408,7 @@ class Vybe:
 
     # -- fetch one track ---------------------------------------------------
 
-    def _ydl_opts(self, out_stem, fmt, client, home, temp_dir, hook, codec="mp3"):
-        if codec == "flac":
-            # 'flac' as preferredcodec makes yt-dlp decode the lossy source and
-            # re-encode losslessly; -compression_level 5 is the speed/size knee.
-            audio_pp = {
-                "key": "FFmpegExtractAudio",
-                "preferredcodec": "flac",
-                "preferredquality": "0",
-                "nopostoverwrites": False,
-            }
-        else:
-            audio_pp = {
-                "key": "FFmpegExtractAudio",
-                "preferredcodec": "mp3",
-                "preferredquality": "0",
-            }
+    def _ydl_opts(self, out_stem, fmt, client, home, temp_dir, hook):
         opts = {
             "logger": self.logger,
             "ffmpeg_location": "/usr/bin/ffmpeg",
@@ -470,58 +427,20 @@ class Vybe:
             "ignoreerrors": False,
             "progress_hooks": [hook],
             "postprocessors": [
-                audio_pp,
+                {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "0"},
                 {"key": "EmbedThumbnail"},
                 {"key": "FFmpegMetadata"},
             ],
         }
-        if codec == "flac":
-            opts["postprocessor_args"] = {"extractaudio": ["-compression_level", "5"]}
         if client != "default":
             opts["extractor_args"] = {"youtube": {"player_client": [client]}}
         if self.cookies_path:
             opts["cookiefile"] = self.cookies_path
         return opts
 
-    def fetch_track(self, track, out_dir, on_progress=None, codec="mp3", lossless=None,
-                    strict_lossless=False):
-        """Download one track into out_dir. Returns path or raises RuntimeError.
-
-        For codec='flac' this prefers a *real* lossless source (Qobuz, via the
-        visitor's own account, matched by ISRC). It never invents FLAC from a
-        lossy stream: if no lossless source is usable it raises, unless the
-        caller explicitly allowed a transcoded fallback.
-        """
-        codec = _norm_format(codec)
-        want_ext = FORMATS[codec]["ext"]
+    def fetch_track(self, track, out_dir, on_progress=None):
+        """Download one track into out_dir. Returns path or raises RuntimeError."""
         stem = safe_filename(f"{track['Title']} - {track['Artist']}")
-
-        # --- real lossless first -------------------------------------------
-        if codec == "flac" and lossless is not None and getattr(lossless, "available", lambda: False)():
-            try:
-                path, quality = lossless.download_track(
-                    out_dir,
-                    isrc=track.get("Isrc") or None,
-                    title=track["Title"],
-                    artist=track["Artist"],
-                )
-                if on_progress:
-                    on_progress(100)
-                track["TrueLossless"] = True
-                track["LosslessQuality"] = quality
-                return path
-            except Exception as e:
-                track["LosslessError"] = str(e)[:200]
-                self.logger.warning(f"lossless unavailable ({track['Title']}): {e}")
-
-        # Strict mode: no lossless source means fail the track rather than
-        # quietly handing back a lossy-derived file labelled .flac.
-        if codec == "flac" and strict_lossless:
-            raise RuntimeError(
-                track.get("LosslessError")
-                or "no lossless source available and strict lossless is on"
-            )
-
         try:
             urls = self.candidates(track)
         except Exception as e:
@@ -531,11 +450,8 @@ class Vybe:
 
         last = "unknown error"
         for url in urls:
-            dead_url = False
             for client in CLIENT_LADDER:
                 for fmt in FORMAT_LADDER:
-                    if dead_url:
-                        break
                     tmp_home = tempfile.mkdtemp(prefix="vybe-", dir=out_dir)
 
                     def hook(d):
@@ -548,11 +464,11 @@ class Vybe:
                                 on_progress(100)
 
                     try:
-                        opts = self._ydl_opts(stem, fmt, client, tmp_home, tmp_home, hook, codec)
+                        opts = self._ydl_opts(stem, fmt, client, tmp_home, tmp_home, hook)
                         with yt_dlp.YoutubeDL(opts) as ydl:
                             ydl.download([url])
                         made = [f for f in os.listdir(tmp_home)
-                                if f.endswith(want_ext) and not f.endswith(".part")]
+                                if f.endswith(".mp3") and not f.endswith(".part")]
                         made = [f for f in made
                                 if os.path.getsize(os.path.join(tmp_home, f)) >= MIN_AUDIO_BYTES]
                         if made:
@@ -566,18 +482,19 @@ class Vybe:
                         last = (str(e).splitlines() or [""])[0][:180]
                         if on_progress:
                             on_progress(0)
-                        # A dead URL must abandon every client/format, not just
-                        # the current inner loop -- this flag is what does that.
-                        if _is_permanent(last):
-                            dead_url = True
-                            break
-                    finally:
                         shutil.rmtree(tmp_home, ignore_errors=True)
+                        if _is_permanent(last):
+                            break       # this URL is dead, next candidate
+                        continue
+                    shutil.rmtree(tmp_home, ignore_errors=True)
+                else:
+                    continue
+                break
         raise RuntimeError(last or "download failed")
 
     # -- jobs --------------------------------------------------------------
 
-    def new_job(self, link, creds, ip, codec="mp3", lossless_creds=None, strict=False):
+    def new_job(self, link, creds, ip):
         allowed, wait = self.limiter.allow(ip)
         if not allowed:
             return None, f"Too many jobs from your address. Try again in {wait}s."
@@ -590,16 +507,7 @@ class Vybe:
         job_id = uuid.uuid4().hex[:14]
         workdir = os.path.join(self.work_root, "vybe-jobs", job_id)
         os.makedirs(workdir, exist_ok=True)
-        lossless = None
-        if codec == "flac" and lossless_creds:
-            from lossless import Qobuz
-            lossless = Qobuz(
-                email=lossless_creds.get("email"),
-                password=lossless_creds.get("password"),
-                quality=int(lossless_creds.get("quality") or 6),
-            )
-        job = Job(job_id, link, creds, workdir, codec, lossless)
-        job.lossless_strict = bool(strict)
+        job = Job(job_id, link, creds, workdir)
         with self._jobs_lock:
             self._jobs[job_id] = job
         threading.Thread(target=self._resolve_job, args=(job,), daemon=True).start()
@@ -659,9 +567,6 @@ class Vybe:
             path = self.fetch_track(
                 track, tmp_dir,
                 on_progress=lambda p: job.mark(index, Progress=p, Status=f"{p:g}% Downloaded"),
-                codec=job.codec,
-                lossless=job.lossless,
-                strict_lossless=job.lossless_strict,
             )
             size = os.path.getsize(path)
             job.mark(index, Status="Processing Complete", Progress=100)
@@ -679,8 +584,7 @@ class Vybe:
                     shutil.rmtree(tmp_dir, ignore_errors=True)
                     job.active = False
 
-            resp = Response(stream_with_context(generate()),
-                            mimetype=FORMATS[job.codec]["mime"])
+            resp = Response(stream_with_context(generate()), mimetype="audio/mpeg")
             resp.headers["Content-Length"] = str(size)
             resp.headers["Content-Disposition"] = f'attachment; filename="{name}"'
             resp.headers["X-Accel-Buffering"] = "no"
@@ -719,9 +623,6 @@ class Vybe:
                             track, tmp_dir,
                             on_progress=lambda p, _i=i: job.mark(
                                 _i, Progress=p, Status=f"{p:g}% Downloaded"),
-                            codec=job.codec,
-                            lossless=job.lossless,
-                            strict_lossless=job.lossless_strict,
                         )
                         arc = os.path.basename(path)
                         # Two Spotify entries can collapse to one filename.
@@ -799,14 +700,7 @@ def api_resolve():
     link = (payload.get("link") or "").strip()
     if not _looks_spotify(link):
         return jsonify({"status": "error", "error": "Paste a Spotify link."}), 400
-    qobuz = {
-        "email": (payload.get("qobuz_email") or "").strip(),
-        "password": payload.get("qobuz_password") or "",
-        "quality": payload.get("qobuz_quality") or 6,
-    }
-    job, err = vybe.new_job(link, _creds_from(payload), _client_ip(),
-                            _norm_format(payload.get("format")), qobuz,
-                            bool(payload.get("lossless_strict")))
+    job, err = vybe.new_job(link, _creds_from(payload), _client_ip())
     if err:
         return jsonify({"status": "error", "error": err}), 429
     return jsonify({"status": "ok", "id": job.id})

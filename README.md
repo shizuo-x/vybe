@@ -107,44 +107,6 @@ Requires `ffmpeg` and (for YouTube's JS challenges) `deno` on `PATH`.
 
 ---
 
-## Audio format
-
-Pick **mp3** or **flac** in settings (stored per browser).
-
-A word on FLAC, because it is easy to oversell: **YouTube has no lossless source.**
-The best stream it offers is opus ~134 kbps or m4a ~130 kbps. Choosing FLAC in VYBE
-decodes that and re-encodes losslessly to 24-bit FLAC, so the file is lossless *from
-that point on* — no further generation loss, and it survives editing/transcoding
-better than an mp3. It is **not** bit-perfect to the studio master, because that
-master never reaches YouTube.
-
-Practically: FLAC-from-YouTube is ~5x larger (≈32 MB per track vs ≈6 MB) and takes
-longer to produce.
-
-### Want *real* lossless?
-
-YouTube cannot supply it. For genuine CD or Hi-Res FLAC, add **your own Qobuz
-account** in settings. VYBE then:
-
-- reads each track's **ISRC** from Spotify (so a recording is identified exactly,
-  not guessed from a title search),
-- finds that ISRC on Qobuz,
-- downloads at your account's quality — 16/44.1 by default, or Hi-Res if your plan
-  includes it.
-
-If a track is not on Qobuz and **strict lossless** is enabled, the track fails
-rather than silently handing back a lossy-derived file named `.flac`. Rows that
-came from a real lossless source are marked `·LL`.
-
-Deliberately rejected: bundling an account of mine. That would mean other people's
-traffic running through one subscription, which breaks every provider's terms and
-gets the account closed. Bring-your-own is the only sustainable version of this.
-
-**Terms of service:** downloading from Qobuz with an account you pay for is for
-your own use. Reselling or redistributing the output, or pooling one account
-across strangers, is against their terms. That risk sits with whoever runs the
-deployment.
-
 ## Configuration
 
 All optional — the defaults are sensible.

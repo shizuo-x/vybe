@@ -10,7 +10,6 @@ import io
 import os
 import sys
 import zipfile
-from unittest import mock
 
 import pytest
 
@@ -162,127 +161,6 @@ class TestHealth:
         r = client.get("/")
         assert r.status_code == 200
         assert b"VYBE" in r.data
-
-
-class TestLossless:
-    """The guarantees that stop VYBE from mislabelling lossy audio as FLAC."""
-
-    def test_unavailable_without_credentials(self):
-        from lossless import Qobuz, LosslessUnavailable
-        q = Qobuz()
-        assert q.available() is False
-        with pytest.raises(LosslessUnavailable) as e:
-            q.client()
-        assert "qobuz" in str(e.value).lower()
-
-    def test_available_with_credentials(self):
-        from lossless import Qobuz
-        assert Qobuz(email="a@b.c", password="x").available() is True
-
-    def test_quality_codes_are_lossless_only(self):
-        from lossless import Qobuz, LOSSLESS_QUALITIES
-        # 5 is MP3 and must never be accepted as a lossless quality.
-        assert 5 not in LOSSLESS_QUALITIES
-        assert Qobuz(quality=5).quality == 6
-
-    def test_lossy_result_is_rejected(self, tmp_path):
-        """If Qobuz hands back an mp3, that must raise rather than ship as FLAC."""
-        from lossless import Qobuz, LosslessUnavailable
-        q = Qobuz(email="a@b.c", password="x")
-        fake = mock.MagicMock()
-        fake.search_by_type.return_value = [{"id": "123", "isrc": "ABC"}]
-
-        def fake_download(item_id, album=True, alt_path=None):
-            (tmp_path / "Track.mp3").write_bytes(b"\0" * 200_000)
-
-        fake.download_from_id.side_effect = fake_download
-        q._client = fake
-        with pytest.raises(LosslessUnavailable) as e:
-            q.download_track(str(tmp_path), isrc="ABC", title="T", artist="A")
-        assert "lossy" in str(e.value).lower()
-
-    def test_flac_result_accepted(self, tmp_path):
-        from lossless import Qobuz
-        q = Qobuz(email="a@b.c", password="x")
-        fake = mock.MagicMock()
-        fake.search_by_type.return_value = [{"id": "123", "isrc": "ABC"}]
-
-        def fake_download(item_id, album=True, alt_path=None):
-            (tmp_path / "Track.flac").write_bytes(b"fLaC" + b"\0" * 200_000)
-
-        fake.download_from_id.side_effect = fake_download
-        q._client = fake
-        path, quality = q.download_track(str(tmp_path), isrc="ABC")
-        assert path.endswith(".flac")
-        assert quality == 6
-
-    def test_isrc_match_is_exact(self, tmp_path):
-        """ISRC identifies the recording; a near-miss must not be used."""
-        from lossless import Qobuz
-        q = Qobuz(email="a@b.c", password="x")
-        fake = mock.MagicMock()
-        fake.search_by_type.return_value = [
-            {"id": "wrong", "isrc": "ZZZZZ0000000"},
-            {"id": "right", "isrc": "IEACJ1400147"},
-        ]
-        q._client = fake
-        assert q.find_by_isrc("IEACJ1400147") == "right"
-
-    def test_strict_flac_never_falls_back(self):
-        """With strict on and no Qobuz account, a flac request must fail loudly."""
-        v = vybe_app.vybe
-        with pytest.raises(RuntimeError) as e:
-            v.fetch_track(
-                {"Title": "T", "Artist": "A", "Isrc": "", "DurationMs": 0},
-                "/tmp", codec="flac", lossless=None, strict_lossless=True)
-        assert "lossless" in str(e.value).lower()
-
-
-class TestFormatSelection:
-    def test_default_is_mp3(self):
-        assert vybe_app._norm_format(None) == "mp3"
-        assert vybe_app._norm_format("") == "mp3"
-        assert vybe_app._norm_format("MP3") == "mp3"
-
-    def test_flac_accepted_case_insensitively(self):
-        assert vybe_app._norm_format("flac") == "flac"
-        assert vybe_app._norm_format("FLAC") == "flac"
-        assert vybe_app._norm_format(" Flac ") == "flac"
-
-    def test_unknown_falls_back_to_default(self):
-        """A hostile/typo format must never reach ffmpeg."""
-        for bad in ("wav", "../../etc/passwd", "mp3;rm -rf /", None):
-            assert vybe_app._norm_format(bad) == "mp3"
-
-    def test_format_metadata(self):
-        assert vybe_app.FORMATS["flac"]["ext"] == ".flac"
-        assert vybe_app.FORMATS["flac"]["mime"] == "audio/flac"
-        assert vybe_app.FORMATS["mp3"]["mime"] == "audio/mpeg"
-
-    def test_job_carries_codec_into_snapshot(self):
-        v = vybe_app.vybe
-        job, err = v.new_job("https://open.spotify.com/track/x",
-                             {"client_id": "a", "client_secret": "b"}, "1.1.1.1", "flac")
-        assert err is None
-        assert job is not None
-        assert job.codec == "flac"
-        assert job.snapshot()["format"] == "flac"
-        v.drop_job(job.id)
-
-    def test_ydl_opts_use_flac_codec(self):
-        """The postprocessor must actually ask ffmpeg for flac."""
-        v = vybe_app.vybe
-        opts = v._ydl_opts("stem", "bestaudio/best", "default", "/tmp", "/tmp",
-                           lambda d: None, "flac")
-        pp = [p for p in opts["postprocessors"] if p["key"] == "FFmpegExtractAudio"][0]
-        assert pp["preferredcodec"] == "flac"
-
-    def test_ydl_opts_default_mp3(self):
-        v = vybe_app.vybe
-        opts = v._ydl_opts("stem", "bestaudio/best", "default", "/tmp", "/tmp",
-                           lambda d: None)
-        pp = [p for p in opts["postprocessors"] if p["key"] == "FFmpegExtractAudio"][0]
-        assert pp["preferredcodec"] == "mp3"
 
 
 @pytest.fixture
