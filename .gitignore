@@ -13,3 +13,7 @@ config/
 tools/board.html
 tools/board.css
 tools/out/
+
+# never commit deploy secrets/.env
+.env
+.env.*
